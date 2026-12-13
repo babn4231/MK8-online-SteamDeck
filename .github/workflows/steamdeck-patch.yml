@@ -1,0 +1,43 @@
+name: Steam Deck launcher patch
+on:
+  push:
+    branches: [steamdeck-no-steamworks]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential clang lld llvm cmake pkg-config zstd file \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libarchive-tools \
+            dbus-daemon gnome-keyring libsecret-1-0 libglib2.0-bin \
+            libvulkan-dev libshaderc-dev libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
+            libx11-dev libxext-dev libxfixes-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev \
+            libwayland-dev libxkbcommon-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev libudev-dev
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Build packaged launcher
+        run: python scripts/package-launcher.py
+      - name: Prepare patch
+        run: |
+          mkdir patch
+          cp target/portable/Launcher patch/Launcher
+          cp scripts/apply-launcher-patch.sh LICENSE patch/
+          cd patch
+          sha256sum Launcher > Launcher.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MK8-0.7.1-SteamDeck-launcher-patch
+          path: patch/
+          if-no-files-found: error
