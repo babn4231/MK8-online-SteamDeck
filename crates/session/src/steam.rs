@@ -773,6 +773,12 @@ impl SteamCode {
     }
 }
 
+// This fork defaults to native shortcut tracking rather than Steam multiplayer.
+// Explicit opt-in restores upstream Steamworks behavior.
+fn integration_disabled() -> bool {
+    std::env::var("MK8_ENABLE_STEAMWORKS").as_deref() != Ok("1")
+}
+
 fn configured_app_id() -> String {
     std::env::var("MK8_STEAM_APPID")
         .ok()
@@ -788,6 +794,9 @@ fn configured_app_id() -> String {
 /// The caller must ensure that no other thread can access the process environment.
 #[cfg(target_os = "linux")]
 pub unsafe fn configure_process() {
+    if integration_disabled() {
+        return;
+    }
     let app_id = configured_app_id();
     std::env::set_var("SteamAppId", &app_id);
     std::env::set_var("SteamGameId", &app_id);
@@ -952,6 +961,9 @@ fn initialize_candidate(path: &Path, local: &Path) -> Result<Option<Api>> {
 }
 
 fn ensure_api(local: &Path) -> Result<Arc<Api>> {
+    if integration_disabled() {
+        return Err("MK8-online Steam multiplayer integration is disabled.".into());
+    }
     let mut guard = STEAM_API.lock().unwrap();
     if let Some(api) = guard.as_ref() {
         return if unsafe { (api.is_steam_running)() } {
